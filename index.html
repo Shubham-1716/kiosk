@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SK Copiers print kiosk</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14213d;--paper:#eef0f6;--card:#fff;--line:#dfe3ee;--muted:#5a6480;--blue:#2f4bdb;--tint:#eef1ff;--ok:#0e7a4e;--bad:#b42318}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+h1,h2,.big{font-family:"Bricolage Grotesque",Figtree,sans-serif;margin:0;letter-spacing:-.01em}
+header{background:var(--ink);color:#fff;padding:28px 20px 64px}header>div,main{max-width:500px;margin:0 auto}
+h1{font-size:32px}header p{margin:4px 0 0;color:#bcc5e0}
+.strip{display:flex;gap:3px;width:72px;height:6px;margin-bottom:16px}.strip i{flex:1}
+main{margin-top:-40px;padding:0 14px 40px}
+.sheet{background:var(--card);border-radius:18px;box-shadow:0 12px 32px #14213d1f;padding:22px}
+h2{font-size:18px;margin:24px 0 10px}h2:first-child{margin-top:0}
+.drop{display:block;border:1.5px dashed var(--blue);background:var(--tint);border-radius:14px;padding:22px;text-align:center;cursor:pointer}
+.drop b{display:block;color:var(--blue);font-size:17px}.drop span,.muted{color:var(--muted);font-size:14px}.drop input{position:absolute;opacity:0;width:1px}
+.drop:focus-within,input:focus-visible,button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#info{color:var(--ok);font-weight:700;margin-top:8px;word-break:break-all}
+.seg{display:flex;background:var(--paper);border-radius:12px;padding:4px;gap:4px}
+.seg label{flex:1;text-align:center;padding:11px;border-radius:9px;cursor:pointer;font-weight:700;color:var(--muted)}
+.seg input{position:absolute;opacity:0}.seg label:has(:checked){background:#fff;color:var(--ink);box-shadow:0 2px 8px #14213d24}
+.seg label:has(:focus-visible){outline:3px solid var(--blue)}
+.field{display:block;font-weight:700;font-size:14px;margin:14px 0 0}
+input[type=text],input[type=number],input[type=tel]{width:100%;margin-top:5px;padding:13px;font:inherit;border:1px solid var(--line);border-radius:12px}
+.total{display:flex;justify-content:space-between;align-items:end;border-top:2px dashed var(--line);margin-top:22px;padding-top:16px}
+.big{font-size:40px;line-height:1}
+button.main,button.ghost{width:100%;margin-top:14px;padding:16px;font:700 17px Figtree,sans-serif;border-radius:12px;border:1.5px solid var(--blue);background:var(--blue);color:#fff;cursor:pointer}
+button.ghost{background:#fff;color:var(--blue)}button:disabled{background:#c5cadb;border-color:#c5cadb;cursor:not-allowed}
+#msg{color:var(--bad);font-weight:700;margin-top:10px}
+.apps>div{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;min-height:52px;cursor:pointer}
+.token{font-size:96px;line-height:1.1;color:var(--blue)}.center{text-align:center}
+footer{text-align:center;margin-top:18px}
+</style>
+</head>
+<body>
+<header><div><div class="strip"><i style="background:#00a3e0"></i><i style="background:#e0218a"></i><i style="background:#ffc928"></i><i style="background:#fff"></i></div><h1 id="shop"></h1><p>Upload, pay by UPI, collect your print. No login.</p></div></header>
+<main>
+<div id="form" class="sheet">
+  <h2>Your file</h2>
+  <label class="drop"><b>Choose a file</b><span>PDF, JPG or PNG, up to 20 MB</span><input type="file" id="file" accept="application/pdf,image/jpeg,image/png"></label>
+  <div id="info"></div>
+  <h2>Colour</h2><div class="seg"><label><input type="radio" name="color" value="bw" checked>Black &amp; white</label><label><input type="radio" name="color" value="color">Colour</label></div>
+  <h2>Sides</h2><div class="seg"><label><input type="radio" name="sides" value="single" checked>One side</label><label><input type="radio" name="sides" value="double">Both sides</label></div>
+  <label class="field">Copies<input type="number" id="copies" value="1" min="1" max="100" inputmode="numeric"></label>
+  <label class="field">Pages (empty means all)<input type="text" id="range" placeholder="1-3, 5"></label>
+  <label class="field">Note for the shopkeeper (optional)<input type="text" id="note" maxlength="150" placeholder="Staple the pages"></label>
+  <label class="field">Mobile number (needed for payment)<input type="tel" id="phone" maxlength="10" inputmode="numeric" autocomplete="tel-national"></label>
+  <div class="total"><span class="muted" id="summary">Choose a file to see the price</span><span class="big" id="price">&#8377;0</span></div>
+  <button class="main" id="go" disabled>Continue to payment</button>
+</div>
+<div id="pay" class="sheet" hidden>
+  <div class="center"><div class="muted">Amount to pay</div><div class="big" id="amt"></div><p class="muted">Your token appears after the payment is confirmed.</p></div>
+  <div class="apps" id="apps"><div id="app-gpay"></div><div id="app-phonepe"></div><div id="app-paytm"></div><div id="app-web"></div></div>
+  <button class="main" id="all">BHIM, QR code and other ways to pay</button>
+  <button class="ghost" id="check">I have paid, check status</button>
+</div>
+<div id="done" class="sheet center" hidden>
+  <div class="muted">Payment received. Your token is</div>
+  <div class="big token" id="tok"></div>
+  <p id="doneMsg"></p>
+  <button class="ghost" id="again">Print another file</button>
+</div>
+<div id="msg" role="status"></div>
+<footer class="muted">Payments are processed by Cashfree. Your file can only be opened by this shop.</footer>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
+<script>
+// ===== CHANGE THESE =====
+const SUPABASE_URL = "https://jpokhbqurlgdymqjqgwx.supabase.co";
+const SUPABASE_KEY = "sb_publishable_0wLkSqV_wCDYbK3and367g_-h2PJxis";
+const SHOP_NAME = "SK Copiers";
+const RATE_BW = 2, RATE_COLOR = 10;   // must match the prices in setup.sql
+const MAX_MB = 20;
+const CASHFREE_MODE = "sandbox";   // change to "production" for real money
+// ========================
+
+const $ = id => document.getElementById(id);
+const val = n => document.querySelector('input[name="' + n + '"]:checked').value;
+$("shop").textContent = SHOP_NAME;
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let uploadBytes = null, totalPages = 0, fileName = "", calc = null;
+function setMsg(t){ $("msg").textContent = t; }
+
+$("file").addEventListener("change", async e => {
+  const f = e.target.files[0];
+  uploadBytes = null; calc = null; $("info").textContent = ""; setMsg("");
+  if (!f) return update();
+  if (f.size > MAX_MB * 1024 * 1024) { setMsg("File is too large (maximum " + MAX_MB + " MB)."); return update(); }
+  try {
+    const buf = await f.arrayBuffer();
+    const { PDFDocument } = PDFLib;
+    let doc;
+    if (f.type === "application/pdf") {
+      doc = await PDFDocument.load(buf);
+      uploadBytes = buf;
+    } else if (f.type === "image/jpeg" || f.type === "image/png") {
+      doc = await PDFDocument.create();
+      const img = f.type === "image/png" ? await doc.embedPng(buf) : await doc.embedJpg(buf);
+      const W = 595, H = 842, s = Math.min((W - 40) / img.width, (H - 40) / img.height);
+      const w = img.width * s, h = img.height * s;
+      doc.addPage([W, H]).drawImage(img, { x: (W - w) / 2, y: (H - h) / 2, width: w, height: h });
+      uploadBytes = await doc.save();
+    } else { setMsg("Only PDF, JPG or PNG files are allowed."); return update(); }
+    totalPages = doc.getPageCount();
+    fileName = f.name;
+    $("info").textContent = f.name + ": " + totalPages + " page(s)";
+  } catch (err) {
+    console.error(err);
+    setMsg("Could not read this file. It may be damaged or password-protected. Please try another file.");
+  }
+  update();
+});
+
+function parseRange(txt, total){
+  txt = txt.trim();
+  if (!txt) return total;
+  const set = new Set();
+  for (const part of txt.split(",")) {
+    const m = part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+    if (!m) return null;
+    const a = +m[1], b = m[2] ? +m[2] : a;
+    if (a < 1 || b < a || b > total) return null;
+    for (let i = a; i <= b; i++) set.add(i);
+  }
+  return set.size;
+}
+
+function update(){
+  calc = null; $("go").disabled = true; $("price").textContent = "\u20B90";
+  $("summary").textContent = "Choose a file to see the price";
+  if (!uploadBytes) return;
+  const copies = parseInt($("copies").value, 10);
+  if (!(copies >= 1 && copies <= 100)) return setMsg("Copies must be between 1 and 100.");
+  const pages = parseRange($("range").value, totalPages);
+  if (pages === null) return setMsg("Page range is not valid. Example: 1-3, 5 (file has " + totalPages + " pages).");
+  setMsg("");
+  const color = val("color"), sides = val("sides");
+  const price = (color === "color" ? RATE_COLOR : RATE_BW) * pages * copies;
+  calc = { color, sides, copies, pages, price };
+  $("summary").textContent = pages + " page(s), " + copies + " copy(ies)";
+  $("price").textContent = "\u20B9" + price;
+  $("go").disabled = !/^[6-9]\d{9}$/.test($("phone").value);
+}
+document.querySelectorAll("input").forEach(i => i.addEventListener("input", update));
+
+const show = id => ["form","pay","done"].forEach(x => $(x).hidden = x !== id);
+async function api(body){
+  const { data, error } = await sb.functions.invoke("pay", { body });
+  if (error) throw error;
+  return data;
+}
+
+$("go").onclick = async () => {
+  if (!calc) return;
+  $("go").disabled = true; $("go").textContent = "Uploading..."; setMsg("");
+  try {
+    const path = Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".pdf";
+    const up = await sb.storage.from("documents").upload(path, new Blob([uploadBytes], { type: "application/pdf" }));
+    if (up.error) throw up.error;
+    const { data: job, error } = await sb.rpc("submit_job", {
+      p_file_path: path, p_file_name: fileName.slice(0, 120), p_pages: calc.pages,
+      p_color_mode: calc.color, p_sides: calc.sides, p_copies: calc.copies,
+      p_page_range: $("range").value.trim() || null, p_note: $("note").value.trim() || null
+    });
+    if (error) throw error;
+    startPayment(await api({ action: "create", jobId: job.id, phone: $("phone").value }));
+  } catch (err) {
+    console.error(err);
+    setMsg("Could not start the payment. Please try again.");
+    $("go").textContent = "Continue to payment"; update();
+  }
+};
+
+function startPayment(order){
+  show("pay"); scrollTo(0, 0);
+  $("amt").textContent = "\u20B9" + order.amount;
+  const cashfree = Cashfree({ mode: CASHFREE_MODE });
+  const check = () => verify(order.orderId);
+  $("check").onclick = check;
+  $("all").onclick = () => cashfree.checkout({ paymentSessionId: order.sessionId, redirectTarget: "_self" });
+  // App buttons only work on phones
+  $("apps").hidden = !/Android|iPhone|iPad/i.test(navigator.userAgent);
+  if ($("apps").hidden) return;
+  const apps = { gpay: "Pay with Google Pay", phonepe: "Pay with PhonePe", paytm: "Pay with Paytm", web: "Pay with another UPI app" };
+  for (const [upiApp, buttonText] of Object.entries(apps)) {
+    const c = cashfree.create("upiApp", { values: { upiApp, buttonText, buttonIcon: upiApp !== "web" } });
+    c.on("loaderror", () => $("app-" + upiApp).hidden = true);
+    c.on("click", async () => {
+      setMsg("");
+      const r = await cashfree.pay({ paymentMethod: c, paymentSessionId: order.sessionId, returnUrl: order.returnUrl, redirect: "if_required" });
+      if (r && r.error) setMsg(r.error.message + " You can also use the blue button below.");
+      check();
+    });
+    c.mount("#app-" + upiApp);
+  }
+}
+
+async function verify(orderId){
+  try {
+    const r = await api({ action: "verify", orderId });
+    if (!r.paid) { setMsg("Payment not confirmed yet. If money was deducted, wait a few seconds and check again."); return false; }
+    setMsg(""); show("done");
+    $("tok").textContent = r.token;
+    $("doneMsg").textContent = r.auto ? "Your print will start shortly. Collect it from the tray." : "Show this token at the counter to collect your print.";
+    return true;
+  } catch (e) { console.error(e); setMsg("Could not check the payment. Please try again."); return false; }
+}
+
+$("again").onclick = () => location.href = location.pathname;
+
+// Returning from the payment page
+const returned = new URLSearchParams(location.search).get("order_id");
+if (returned) verify(returned).then(async ok => {
+  if (ok) return;
+  try { startPayment(await api({ action: "resume", orderId: returned })); } catch (e) {}
+});
+</script>
+</body>
+</html>
