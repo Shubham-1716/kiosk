@@ -180,7 +180,7 @@ $("go").onclick = async () => {
 function startPayment(order){
   show("pay"); scrollTo(0, 0);
   $("amt").textContent = "\u20B9" + order.amount;
-  const cashfree = Cashfree({ mode: CASHFREE_MODE });
+  const cashfree = Cashfree({ mode: order.mode });
   const check = () => verify(order.orderId);
   $("check").onclick = check;
   $("all").onclick = () => cashfree.checkout({ paymentSessionId: order.sessionId, redirectTarget: "_self" });
